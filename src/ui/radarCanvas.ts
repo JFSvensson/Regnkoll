@@ -1,5 +1,5 @@
 import type { CropRect } from "../types.js";
-import { createSwedenBasemapDataUrl } from "./swedenBasemap.js";
+import { drawSwedenBasemap } from "./swedenBasemap.js";
 
 const loadImage = async (url: string): Promise<HTMLImageElement> => {
   const image = new Image();
@@ -19,8 +19,6 @@ const loadImage = async (url: string): Promise<HTMLImageElement> => {
 export class RadarCanvas {
   private readonly context: CanvasRenderingContext2D;
   private readonly resizeObserver: ResizeObserver;
-  private readonly basemapImagePromise = loadImage(createSwedenBasemapDataUrl());
-  private basemapImage?: HTMLImageElement;
   private currentImage?: HTMLImageElement;
   private currentCrop?: CropRect;
 
@@ -40,8 +38,7 @@ export class RadarCanvas {
   }
 
   public async render(url: string, crop: CropRect): Promise<void> {
-    const [image, basemapImage] = await Promise.all([loadImage(url), this.basemapImagePromise]);
-    this.basemapImage = basemapImage;
+    const image = await loadImage(url);
     this.currentImage = image;
     this.currentCrop = crop;
     this.resizeToDisplaySize();
@@ -73,7 +70,7 @@ export class RadarCanvas {
   }
 
   private redraw(): void {
-    if (!this.currentImage || !this.currentCrop || !this.basemapImage) {
+    if (!this.currentImage || !this.currentCrop) {
       return;
     }
 
@@ -95,17 +92,7 @@ export class RadarCanvas {
     this.context.imageSmoothingEnabled = true;
     this.context.imageSmoothingQuality = "high";
 
-    this.context.drawImage(
-      this.basemapImage,
-      this.basemapImage.width * this.currentCrop.x,
-      this.basemapImage.height * this.currentCrop.y,
-      this.basemapImage.width * this.currentCrop.width,
-      this.basemapImage.height * this.currentCrop.height,
-      destinationRect.x,
-      destinationRect.y,
-      destinationRect.width,
-      destinationRect.height,
-    );
+    drawSwedenBasemap(this.context, this.currentCrop, destinationRect);
 
     this.context.drawImage(
       this.currentImage,

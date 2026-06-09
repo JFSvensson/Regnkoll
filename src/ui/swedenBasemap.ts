@@ -1,123 +1,166 @@
-const BASEMAP_WIDTH = 471;
-const BASEMAP_HEIGHT = 887;
+import type { CropRect } from "../types.js";
+import { BASEMAP_CITIES, SWEDEN_POLYGONS } from "./swedenBasemapData.js";
 
-export const createSwedenBasemapSvg = (): string => `
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${BASEMAP_WIDTH} ${BASEMAP_HEIGHT}" width="${BASEMAP_WIDTH}" height="${BASEMAP_HEIGHT}">
-  <defs>
-    <linearGradient id="sea" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0%" stop-color="#091a33" />
-      <stop offset="100%" stop-color="#06111f" />
-    </linearGradient>
-    <linearGradient id="land" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0%" stop-color="#274967" />
-      <stop offset="100%" stop-color="#1a3248" />
-    </linearGradient>
-    <filter id="glow">
-      <feDropShadow dx="0" dy="0" stdDeviation="4" flood-color="#102038" flood-opacity="0.45" />
-    </filter>
-  </defs>
+interface DrawRect {
+  readonly x: number;
+  readonly y: number;
+  readonly width: number;
+  readonly height: number;
+}
 
-  <rect width="${BASEMAP_WIDTH}" height="${BASEMAP_HEIGHT}" fill="url(#sea)" />
+const MAP_FRAME = {
+  x: 0.153,
+  y: 0.032,
+  width: 0.592,
+  height: 0.958,
+} as const;
 
-  <g stroke="rgba(214,228,255,0.08)" stroke-width="1">
-    <path d="M0 160 H${BASEMAP_WIDTH}" />
-    <path d="M0 320 H${BASEMAP_WIDTH}" />
-    <path d="M0 480 H${BASEMAP_WIDTH}" />
-    <path d="M0 640 H${BASEMAP_WIDTH}" />
-    <path d="M90 0 V${BASEMAP_HEIGHT}" />
-    <path d="M190 0 V${BASEMAP_HEIGHT}" />
-    <path d="M290 0 V${BASEMAP_HEIGHT}" />
-    <path d="M390 0 V${BASEMAP_HEIGHT}" />
-  </g>
+const projectPointIntoRadar = (
+  x: number,
+  y: number,
+  crop: CropRect,
+  destinationRect: DrawRect,
+): readonly [number, number] => {
+  const radarX = MAP_FRAME.x + x * MAP_FRAME.width;
+  const radarY = MAP_FRAME.y + y * MAP_FRAME.height;
 
-  <g filter="url(#glow)">
-    <path
-      d="M162 34
-         L179 28 198 34 220 42 242 58 258 83 271 112 285 145 300 183 314 228
-         326 270 338 312 346 350 351 389 349 426 343 462 333 495 320 531 306 567
-         291 607 277 648 261 692 242 734 223 777 205 821 186 862 170 878 156 866
-         149 840 145 806 139 767 131 726 119 681 104 641 88 604 75 562 73 527 79 498
-         93 470 103 439 112 406 113 372 105 345 94 318 94 289 102 260 112 233 119 207
-         118 180 126 150 137 123 145 94 150 67 Z"
-      fill="url(#land)"
-      stroke="#dbe7ff"
-      stroke-opacity="0.52"
-      stroke-width="4"
-      stroke-linejoin="round"
-    />
+  return [
+    destinationRect.x + ((radarX - crop.x) / crop.width) * destinationRect.width,
+    destinationRect.y + ((radarY - crop.y) / crop.height) * destinationRect.height,
+  ];
+};
 
-    <path
-      d="M276 736
-         L283 753 287 772 285 796 278 816 272 832 261 842 253 830 253 807 257 788
-         262 769 268 749 Z"
-      fill="url(#land)"
-      stroke="#dbe7ff"
-      stroke-opacity="0.44"
-      stroke-width="3"
-      stroke-linejoin="round"
-    />
+const isVisibleWithinCrop = (x: number, y: number, crop: CropRect, margin = 0.02): boolean => {
+  const radarX = MAP_FRAME.x + x * MAP_FRAME.width;
+  const radarY = MAP_FRAME.y + y * MAP_FRAME.height;
 
-    <path
-      d="M295 557
-         C310 567 320 583 320 600
-         C320 624 302 642 279 642
-         C258 642 243 628 243 609
-         C243 592 256 575 274 566 Z"
-      fill="#143654"
-      opacity="0.92"
-    />
+  return (
+    radarX >= crop.x - margin &&
+    radarX <= crop.x + crop.width + margin &&
+    radarY >= crop.y - margin &&
+    radarY <= crop.y + crop.height + margin
+  );
+};
 
-    <path
-      d="M162 476
-         C173 486 179 500 177 513
-         C175 526 164 536 151 538
-         C137 540 124 531 120 517
-         C116 503 124 487 137 479 Z"
-      fill="#143654"
-      opacity="0.92"
-    />
-  </g>
+const drawBackgroundGrid = (context: CanvasRenderingContext2D, destinationRect: DrawRect): void => {
+  const seaGradient = context.createLinearGradient(
+    destinationRect.x,
+    destinationRect.y,
+    destinationRect.x,
+    destinationRect.y + destinationRect.height,
+  );
+  seaGradient.addColorStop(0, "#0d223d");
+  seaGradient.addColorStop(1, "#071220");
 
-  <g fill="#dff3ff" font-family="system-ui, sans-serif" font-size="16" font-weight="600" opacity="0.88">
-    <text x="26" y="97">Norska havet</text>
-    <text x="311" y="227">Bottenviken</text>
-    <text x="313" y="445">Bottenhavet</text>
-    <text x="307" y="690">Östersjön</text>
-    <text x="118" y="521">Vänern</text>
-    <text x="246" y="611">Vättern</text>
-  </g>
+  context.fillStyle = seaGradient;
+  context.fillRect(destinationRect.x, destinationRect.y, destinationRect.width, destinationRect.height);
 
-  <g fill="#eaf4ff" stroke="#83cfff" stroke-width="2">
-    <circle cx="195" cy="72" r="4" />
-    <circle cx="304" cy="142" r="4" />
-    <circle cx="259" cy="298" r="4" />
-    <circle cx="242" cy="382" r="4" />
-    <circle cx="152" cy="366" r="4" />
-    <circle cx="176" cy="447" r="4" />
-    <circle cx="252" cy="505" r="4" />
-    <circle cx="241" cy="584" r="4" />
-    <circle cx="300" cy="593" r="4" />
-    <circle cx="141" cy="615" r="4" />
-    <circle cx="132" cy="708" r="4" />
-    <circle cx="224" cy="753" r="4" />
-  </g>
+  context.strokeStyle = "rgba(215, 232, 255, 0.07)";
+  context.lineWidth = 1;
 
-  <g fill="#f7fbff" font-family="system-ui, sans-serif" font-size="15">
-    <text x="206" y="68">Kiruna</text>
-    <text x="314" y="138">Luleå</text>
-    <text x="269" y="293">Örnsköldsvik</text>
-    <text x="252" y="378">Hudiksvall</text>
-    <text x="162" y="361">Östersund</text>
-    <text x="187" y="442">Leksand</text>
-    <text x="263" y="500">Bålsta</text>
-    <text x="251" y="579">Åtvidaberg</text>
-    <text x="310" y="589">Hemse</text>
-    <text x="152" y="611">Vara</text>
-    <text x="143" y="703">Ängelholm</text>
-    <text x="235" y="748">Karlskrona</text>
-  </g>
-</svg>
-`;
+  for (let index = 1; index < 8; index += 1) {
+    const x = destinationRect.x + (destinationRect.width / 8) * index;
+    const y = destinationRect.y + (destinationRect.height / 8) * index;
 
-export const createSwedenBasemapDataUrl = (): string =>
-  `data:image/svg+xml;charset=UTF-8,${encodeURIComponent(createSwedenBasemapSvg())}`;
+    context.beginPath();
+    context.moveTo(x, destinationRect.y);
+    context.lineTo(x, destinationRect.y + destinationRect.height);
+    context.stroke();
+
+    context.beginPath();
+    context.moveTo(destinationRect.x, y);
+    context.lineTo(destinationRect.x + destinationRect.width, y);
+    context.stroke();
+  }
+};
+
+const drawPolygon = (
+  context: CanvasRenderingContext2D,
+  polygon: readonly (readonly [number, number])[],
+  crop: CropRect,
+  destinationRect: DrawRect,
+): void => {
+  const firstPoint = polygon[0];
+
+  if (!firstPoint) {
+    return;
+  }
+
+  const [firstX, firstY] = projectPointIntoRadar(firstPoint[0], firstPoint[1], crop, destinationRect);
+  context.beginPath();
+  context.moveTo(firstX, firstY);
+
+  for (let index = 1; index < polygon.length; index += 1) {
+    const point = polygon[index];
+
+    if (!point) {
+      continue;
+    }
+
+    const [x, y] = projectPointIntoRadar(point[0], point[1], crop, destinationRect);
+    context.lineTo(x, y);
+  }
+
+  context.closePath();
+  context.fill();
+  context.stroke();
+};
+
+const drawCities = (
+  context: CanvasRenderingContext2D,
+  crop: CropRect,
+  destinationRect: DrawRect,
+): void => {
+  const fontSize = Math.max(11, destinationRect.width * 0.018);
+  const markerRadius = Math.max(2.6, destinationRect.width * 0.0055);
+
+  context.font = `600 ${fontSize}px system-ui, sans-serif`;
+  context.textBaseline = "middle";
+
+  for (const city of BASEMAP_CITIES) {
+    if (!isVisibleWithinCrop(city.x, city.y, crop)) {
+      continue;
+    }
+
+    const [x, y] = projectPointIntoRadar(city.x, city.y, crop, destinationRect);
+
+    context.fillStyle = "#eef8ff";
+    context.strokeStyle = "#5dc1ff";
+    context.lineWidth = 2;
+    context.beginPath();
+    context.arc(x, y, markerRadius, 0, Math.PI * 2);
+    context.fill();
+    context.stroke();
+
+    context.strokeStyle = "rgba(7, 18, 32, 0.85)";
+    context.lineWidth = 3;
+    context.strokeText(city.label, x + markerRadius + 6, y);
+    context.fillStyle = "#f5fbff";
+    context.fillText(city.label, x + markerRadius + 6, y);
+  }
+};
+
+export const drawSwedenBasemap = (
+  context: CanvasRenderingContext2D,
+  crop: CropRect,
+  destinationRect: DrawRect,
+): void => {
+  context.save();
+  context.beginPath();
+  context.rect(destinationRect.x, destinationRect.y, destinationRect.width, destinationRect.height);
+  context.clip();
+
+  drawBackgroundGrid(context, destinationRect);
+
+  context.fillStyle = "#24425c";
+  context.strokeStyle = "rgba(226, 239, 255, 0.48)";
+  context.lineJoin = "round";
+  context.lineWidth = Math.max(1.2, destinationRect.width * 0.0025);
+
+  for (const polygon of SWEDEN_POLYGONS) {
+    drawPolygon(context, polygon, crop, destinationRect);
+  }
+
+  drawCities(context, crop, destinationRect);
+  context.restore();
+};

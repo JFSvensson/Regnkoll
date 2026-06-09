@@ -16,7 +16,7 @@ Appen använder den publika metadata-endpointen:
 
 - `https://opendata-download-radar.smhi.se/api/version/latest/area/sweden/product/comp.json`
 
-Därifrån hämtas metadata om senaste PNG-bilden. Klienten väljer den senaste PNG-filen, lägger till en cache-busting-paramater och renderar bilden i en `<canvas>`. Under radarn renderas samtidigt en lättviktig Sverigekarta i SVG/canvas så att nederbörd syns i relation till land och hav.
+Därifrån hämtas metadata om senaste PNG-bilden. Klienten väljer den senaste PNG-filen, lägger till en cache-busting-paramater och renderar bilden i en `<canvas>`. Under radarn renderas samtidigt en lokal Sverigekarta i canvas så att nederbörd syns i relation till land och hav.
 
 Områdesval i gränssnittet följer SMHI:s nuvarande area-nycklar så långt det går i browsern:
 
@@ -36,6 +36,12 @@ Områdesval i gränssnittet följer SMHI:s nuvarande area-nycklar så långt det
 
 Eftersom den browser-vänliga PNG-källan är Sveriges composite-radar implementeras dessa som fokuserade beskärningar av nationella bilden.
 
+## Kartdata
+
+- kustlinjen bygger på en lokalt inbäddad, förenklad Sverigekontur härledd från **Natural Earth**-baserad country-geometry
+- stadspunkter för SMHI-områdena är bundlade som lokala koordinater och projiceras till samma kartyta
+- ingen extern karttjänst eller runtime-fetch används för bakgrundskartan
+
 ## Arkitektur
 
 ```txt
@@ -48,7 +54,8 @@ src/
   ui/
     appView.ts           # DOM-rendering och användarinteraktion
     radarCanvas.ts       # Canvas-rendering och beskärning av radarbilden
-    swedenBasemap.ts     # Lättviktig SVG-bakgrund med Sverige, hav och ortmarkörer
+    swedenBasemap.ts     # Datadriven canvas-ritning av kustlinje och ortmarkörer
+    swedenBasemapData.ts # Förenklad Sverigekontur och ortpositioner
   config.ts              # Appkonfiguration och områdesdefinitioner
   main.ts                # Bootstrap
 ```
